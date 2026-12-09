@@ -10,14 +10,6 @@
     "build": "tsc",
     "prepare": "npm run build"
   },
-  "devEngines": {
-    "packageManager": {
-      "name": "pnpm",
-      "version": "12.28.0",
-      "onFail": "download"
-    }
-  },
-  "packageManager": "pnpm@12.28.0",
   "type": "module",
   "devDependencies": {
     "typescript": "^7.0.2"
