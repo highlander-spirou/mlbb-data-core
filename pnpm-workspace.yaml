@@ -1,0 +1,2 @@
+allowBuilds:
+  'mlbb-schema@git+https://github.com/highlander-spirou/mlbb-schema.git': true

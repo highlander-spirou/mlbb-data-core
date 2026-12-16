@@ -1,6 +1,6 @@
 {
   "name": "mlbb-data-core",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
@@ -13,5 +13,10 @@
   "type": "module",
   "devDependencies": {
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "mlbb-schema": "github:highlander-spirou/mlbb-schema",
+    "zod": "^4.6.7",
+    "zustand": "^5.1.0"
   }
 }
