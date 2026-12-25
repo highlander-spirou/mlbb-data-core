@@ -1,41 +1,8 @@
-import { createStore, type StoreApi } from "zustand/vanilla";
-import {
-  serverSendSchema,
-  type TServerSendSchema,
-  type TGameChangeEvent,
-} from "mlbb-schema";
+import type { StoreApi } from "zustand/vanilla";
+import { serverSendSchema, type TServerSendSchema } from "mlbb-schema";
+import { createDataStore, type DataState, type StoreCampChange, type StorePlayerChange } from "./src/store.js";
 
-export interface DataState {
-  game: {
-    banTurn: number;
-  };
-}
-
-const initialState: DataState = {
-  game: {
-    banTurn: 0,
-  },
-};
-
-type GameChangeData = TGameChangeEvent["data"];
-
-type GameChangeHandlerMap = {
-  [K in GameChangeData["key"]]: (
-    value: Extract<GameChangeData, { key: K }>["value"],
-    set: StoreApi<DataState>["setState"]
-  ) => void;
-};
-
-const gameChangeHandlers = {
-  banTurn: (value, set) => {
-    set((state) => ({
-      game: {
-        ...state.game,
-        banTurn: value,
-      },
-    }));
-  },
-} satisfies GameChangeHandlerMap;
+export type { CampGoldPoint, DataState } from "./src/store.js";
 
 async function fetchReconcileData(
   url: string
@@ -52,13 +19,12 @@ async function fetchReconcileData(
 }
 
 export class DataCore {
-  private readonly store: StoreApi<DataState>;
+  private readonly dataStore = createDataStore();
+  private readonly store = this.dataStore.store;
   private readonly socket: WebSocket;
   private readonly reconcileUrl: string;
 
   constructor(websocketUrl: string, reconcileUrl: string) {
-    this.store = createStore<DataState>(() => initialState);
-
     this.reconcileUrl = reconcileUrl;
     this.socket = new WebSocket(websocketUrl);
 
@@ -109,15 +75,26 @@ export class DataCore {
   private dispatch(event: TServerSendSchema) {
     switch (event.eventType) {
       case "game_change":
-        this.handleGameChange(event.data);
+        this.dataStore.applyGameChange(event.data);
         break;
-    }
-  }
-
-  private handleGameChange(data: GameChangeData) {
-    switch (data.key) {
-      case "banTurn":
-        gameChangeHandlers.banTurn(data.value, this.store.setState);
+      case "match_created":
+        this.dataStore.initializeMatch(event.data.players);
+        break;
+      case "camp_change":
+        this.dataStore.applyCampChanges(event.data as StoreCampChange[]);
+        break;
+      case "player_change":
+        this.dataStore.applyPlayerChanges(event.data.map(({ playerName, key, value }) => ({
+          playerName,
+          key,
+          value,
+        })) as StorePlayerChange[]);
+        break;
+      case "damage_board":
+        this.dataStore.applyDamageBoardChange(event);
+        break;
+      case "pick_change":
+        this.dataStore.applyPickChanges(event.data);
         break;
     }
   }

@@ -187,7 +187,7 @@ importers:
     dependencies:
       mlbb-schema:
         specifier: github:highlander-spirou/mlbb-schema
-        version: https://codeload.github.com/highlander-spirou/mlbb-schema/tar.gz/3aab27c3952f29c7fd2034d18f8929c279d7af4d
+        version: https://codeload.github.com/highlander-spirou/mlbb-schema/tar.gz/6254ae95f04f56a2ac6dfdd681153f0fadba85cf
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -321,9 +321,9 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  mlbb-schema@https://codeload.github.com/highlander-spirou/mlbb-schema/tar.gz/3aab27c3952f29c7fd2034d18f8929c279d7af4d:
-    resolution: {gitHosted: true, integrity: sha512-OozOoWfq+NPhM5MQsWVhdRaTgjkyGxtZ65IECOS03AEz5anNWTLXTqH0omVz3nJXfEL8E+dUHLemRxEDFdL5bw==, tarball: https://codeload.github.com/highlander-spirou/mlbb-schema/tar.gz/3aab27c3952f29c7fd2034d18f8929c279d7af4d}
-    version: 1.1.0.4
+  mlbb-schema@https://codeload.github.com/highlander-spirou/mlbb-schema/tar.gz/6254ae95f04f56a2ac6dfdd681153f0fadba85cf:
+    resolution: {gitHosted: true, integrity: sha512-THQb3frQ3o3suGKKSSaw8x6foVLX54HwQImEXliCupm/4w914Dosz61dq03Nuf6tNrR8XJTHNMLIeBFsR77SvQ==, tarball: https://codeload.github.com/highlander-spirou/mlbb-schema/tar.gz/6254ae95f04f56a2ac6dfdd681153f0fadba85cf}
+    version: 1.4.3
 
   typescript@7.0.2:
     resolution: {integrity: sha512-8FYau96o3NKOhbjKi/qNvG/W5jhzxkbdm5sj9AbZ/5T5sWqn3hJgLfGx27sRKZWTvyzCP8dLRBTf5tBTSRVUNA==}
@@ -413,7 +413,7 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  mlbb-schema@https://codeload.github.com/highlander-spirou/mlbb-schema/tar.gz/3aab27c3952f29c7fd2034d18f8929c279d7af4d:
+  mlbb-schema@https://codeload.github.com/highlander-spirou/mlbb-schema/tar.gz/6254ae95f04f56a2ac6dfdd681153f0fadba85cf:
     dependencies:
       zod: 4.6.7
 
