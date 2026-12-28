@@ -1,12 +1,12 @@
 import type { StoreApi } from "zustand/vanilla";
 import { serverSendSchema, type TServerSendSchema } from "mlbb-schema";
-import { createDataStore, type DataState, type StoreCampChange, type StorePlayerChange } from "./src/store.js";
+import { createDataStore, type DataState, type StoreCampChange } from "./src/store.js";
 
 export type { CampGoldPoint, DataState } from "./src/store.js";
 
 async function fetchReconcileData(
   url: string
-): Promise<Partial<DataState>> {
+): Promise<Partial<Pick<DataState, "game">>> {
   const response = await fetch(url);
 
   if (!response.ok) {
@@ -19,14 +19,17 @@ async function fetchReconcileData(
 }
 
 export class DataCore {
-  private readonly dataStore = createDataStore();
-  private readonly store = this.dataStore.store;
+  private readonly dataStore: ReturnType<typeof createDataStore>;
+  private readonly store: StoreApi<DataState>;
   private readonly socket: WebSocket;
   private readonly reconcileUrl: string;
 
-  constructor(websocketUrl: string, reconcileUrl: string) {
-    this.reconcileUrl = reconcileUrl;
-    this.socket = new WebSocket(websocketUrl);
+  constructor(baseUrl: string) {
+    const httpUrl = `http://${baseUrl}`;
+    this.dataStore = createDataStore(httpUrl);
+    this.store = this.dataStore.store;
+    this.reconcileUrl = `${httpUrl}/reconcile`;
+    this.socket = new WebSocket(`ws://${baseUrl}/ws`);
 
     this.socket.addEventListener("open", this.handleOpen);
     this.socket.addEventListener("message", this.handleMessage);
@@ -84,11 +87,7 @@ export class DataCore {
         this.dataStore.applyCampChanges(event.data as StoreCampChange[]);
         break;
       case "player_change":
-        this.dataStore.applyPlayerChanges(event.data.map(({ playerName, key, value }) => ({
-          playerName,
-          key,
-          value,
-        })) as StorePlayerChange[]);
+        this.dataStore.applyPlayerChanges(event.data);
         break;
       case "damage_board":
         this.dataStore.applyDamageBoardChange(event);
@@ -101,6 +100,10 @@ export class DataCore {
 
   getState(): DataState {
     return this.store.getState();
+  }
+
+  getChampionAvatar(id: number): string {
+    return this.store.getState().getChampionAvatar(id);
   }
 
   subscribe(

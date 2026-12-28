@@ -9,6 +9,8 @@ export interface CampState {
 
 export interface PlayerState {
   pickId: number
+  level: number | null
+  spell?: number | null
   dmgTaken: number
   dmgDealt: number
   heal: number
@@ -43,6 +45,8 @@ export interface CampGoldPoint {
 }
 
 export interface DataState {
+  serverUrl: string;
+  getChampionAvatar: (id: number) => string;
   game: {
     banTurn: number;
     banList: [number[], number[]];
@@ -66,10 +70,12 @@ function onCampGoldChange(
   history[second] = { gameTime: second, gold };
 }
 
-export function createDataStore() {
+export function createDataStore(serverUrl: string) {
   const defaultCamp = (): CampState => ({ score: 0, lords: 0, towers: 0, tortoises: 0, gold: 0 });
-  const defaultPlayer = (): PlayerState => ({ pickId: 0, dmgTaken: 0, dmgDealt: 0, heal: 0, towerDmg: 0, reviveCooldown: 0, ultCooldown: 0, spellCooldown: 0, isDead: false, kills: 0, deaths: 0, assists: 0, items: [], goldMap: {}, cc: 0, maxHp: 0, hp: 0, maxMp: 0, mp: 0 });
+  const defaultPlayer = (): PlayerState => ({ pickId: 0, level: 0, dmgTaken: 0, dmgDealt: 0, heal: 0, towerDmg: 0, reviveCooldown: 0, ultCooldown: 0, spellCooldown: 0, isDead: false, kills: 0, deaths: 0, assists: 0, items: [], goldMap: {}, cc: 0, maxHp: 0, hp: 0, maxMp: 0, mp: 0 });
   const store = createStore<DataState>(() => ({
+    serverUrl,
+    getChampionAvatar: (id) => `${serverUrl}/champions/${id}/avatar`,
     game: { banTurn: 0, banList: [[], []], pickTurn: 0 },
     players: Object.create(null), playerRoles: Object.create(null), camps: [defaultCamp(), defaultCamp()],
     campGoldHistory: {}, damageBoard: null,
@@ -120,7 +126,7 @@ export function createDataStore() {
         store.getState().players,
       );
       for (const { playerName, key, value } of changes) {
-        players[playerName] = { ...players[playerName], [key]: value };
+        players[playerName] = { ...(players[playerName] ?? defaultPlayer()), [key]: value };
       }
       store.setState({ players });
     },
