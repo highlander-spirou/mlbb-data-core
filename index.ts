@@ -1,12 +1,12 @@
 import type { StoreApi } from "zustand/vanilla";
-import { serverSendSchema, type TServerSendSchema } from "mlbb-schema";
+import { reconcileSchema, serverSendSchema, type TServerSendSchema } from "mlbb-schema";
 import { createDataStore, type DataState, type StoreCampChange } from "./src/store.js";
 
 export type { CampGoldPoint, DataState } from "./src/store.js";
 
 async function fetchReconcileData(
   url: string
-): Promise<Partial<Pick<DataState, "game">>> {
+) {
   const response = await fetch(url);
 
   if (!response.ok) {
@@ -15,7 +15,7 @@ async function fetchReconcileData(
     );
   }
 
-  return response.json();
+  return reconcileSchema.parse(await response.json());
 }
 
 export class DataCore {
@@ -23,6 +23,7 @@ export class DataCore {
   private readonly store: StoreApi<DataState>;
   private readonly socket: WebSocket;
   private readonly reconcileUrl: string;
+  private layoutVersion = 0;
 
   constructor(baseUrl: string) {
     const httpUrl = `http://${baseUrl}`;
@@ -61,15 +62,11 @@ export class DataCore {
   };
 
   private async reconcile() {
+    const version = ++this.layoutVersion;
     try {
       const data = await fetchReconcileData(this.reconcileUrl);
 
-      this.store.setState((state) => ({
-        game: {
-          ...state.game,
-          ...data.game,
-        },
-      }));
+      if (version === this.layoutVersion) this.store.setState(data);
     } catch (error) {
       console.error("[DataCore] Reconciliation failed:", error);
     }
@@ -77,6 +74,10 @@ export class DataCore {
 
   private dispatch(event: TServerSendSchema) {
     switch (event.eventType) {
+      case "bottom_layout":
+        this.layoutVersion++;
+        this.store.setState(event.data);
+        break;
       case "game_change":
         this.dataStore.applyGameChange(event.data);
         break;
@@ -117,9 +118,10 @@ export class DataCore {
   }
 
   disconnect() {
-    this.socket.removeEventListener("open", this.handleOpen);
-    this.socket.removeEventListener("message", this.handleMessage);
-    this.socket.removeEventListener("error", this.handleError);
-    this.socket.close();
+    this.layoutVersion++;
+    this.socket.removeEventListener("open", this.handleOpen)
+    this.socket.removeEventListener("message", this.handleMessage)
+    this.socket.removeEventListener("error", this.handleError)
+    this.socket.close()
   }
 }

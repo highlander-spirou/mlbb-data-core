@@ -2,6 +2,7 @@ import { createStore } from "zustand/vanilla";
 import type {
   TGameChangeEvent,
   TPlayerChange,
+  ReconcileState,
 } from "mlbb-schema";
 
 export interface CampState {
@@ -10,7 +11,7 @@ export interface CampState {
 
 export interface PlayerState {
   pickId: number
-  level: number | null
+  level: number
   spell?: number | null
   dmgTaken: number
   dmgDealt: number
@@ -41,7 +42,7 @@ export interface CampGoldPoint {
   gold: [number | null, number | null];
 }
 
-export interface DataState {
+export interface DataState extends ReconcileState {
   serverUrl: string;
   getChampionAvatar: (id: number) => string;
   game: {
@@ -75,7 +76,7 @@ export function createDataStore(serverUrl: string) {
     getChampionAvatar: (id) => `${serverUrl}/champions/${id}/avatar`,
     game: { banTurn: 0, banList: [[], []], pickTurn: 0 },
     players: Object.create(null), playerRoles: Object.create(null), camps: [defaultCamp(), defaultCamp()],
-    campGoldHistory: {}, damageBoard: null,
+     campGoldHistory: {}, damageBoard: null, bottomLayouts: [], bottomLayoutControl: { visible: false, layoutId: null },
   }));
   return {
     store,
