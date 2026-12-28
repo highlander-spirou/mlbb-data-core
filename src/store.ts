@@ -1,6 +1,7 @@
 import { createStore } from "zustand/vanilla";
 import type {
   TGameChangeEvent,
+  TPlayerChange,
 } from "mlbb-schema";
 
 export interface CampState {
@@ -34,10 +35,6 @@ export interface PlayerState {
 export type StoreCampChange = {
   [K in keyof CampState]: { campId: 0 | 1; gameTime: number; key: K; value: CampState[K] }
 }[keyof CampState];
-
-export type StorePlayerChange = {
-  [K in keyof PlayerState]: { playerName: string; key: K; value: PlayerState[K] }
-}[keyof PlayerState];
 
 export interface CampGoldPoint {
   gameTime: number;
@@ -119,16 +116,16 @@ export function createDataStore(serverUrl: string) {
       store.setState({ camps, campGoldHistory });
     },
 
-    applyPlayerChanges(changes: readonly StorePlayerChange[]) {
-      if (changes.length === 0) return;
+    applyPlayerChanges(changes: readonly TPlayerChange[]) {
+      if (changes.length === 0) return
       const players: DataState["players"] = Object.assign(
         Object.create(null),
         store.getState().players,
-      );
+      )
       for (const { playerName, key, value } of changes) {
-        players[playerName] = { ...(players[playerName] ?? defaultPlayer()), [key]: value };
+        players[playerName] = { ...(players[playerName] ?? defaultPlayer()), [key]: value }
       }
-      store.setState({ players });
+      store.setState({ players })
     },
 
     applyPickChanges(changes: readonly { name: string; pick: number }[]) {
