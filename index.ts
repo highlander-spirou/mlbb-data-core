@@ -4,6 +4,7 @@ import { createDataStore, type DataState, type StoreCampChange } from "./src/sto
 
 export type { CampGoldPoint, DataState } from "./src/store.js";
 export type { TObjectiveMilestone } from "mlbb-schema";
+export { pickOrder } from "mlbb-schema";
 
 export interface BanPickStat {
   id: number;

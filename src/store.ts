@@ -6,6 +6,7 @@ import type {
   ReconcileState,
   Panel,
   LastBanPick,
+  TPickChange,
 } from "mlbb-schema";
 
 export interface CampState {
@@ -55,9 +56,12 @@ export interface DataState extends ReconcileState {
     banTurn: number;
     banList: [number[], number[]];
     pickTurn: number;
+    pickByOrder: [number[], number[]];
+    pickByName: boolean;
   };
   players: Record<string, PlayerState>;
   playerRoles: Record<string, string>;
+  playerCamps: Partial<Record<string, 0 | 1>>;
   camps: [CampState, CampState];
   campGoldHistory: Partial<Record<number, CampGoldPoint>>;
   objectiveMilestones: TObjectiveMilestone[];
@@ -76,6 +80,9 @@ function onCampGoldChange(
 }
 
 export function createDataStore(serverUrl: string) {
+  const defaultGame = (): DataState["game"] => ({
+    banTurn: 0, banList: [[], []], pickTurn: 0, pickByOrder: [[], []], pickByName: false,
+  });
   let lastDraftBySide: LastBanPick | null = null;
   function draftForTeams(isSwap: boolean): LastBanPick | null {
     if (!lastDraftBySide || !isSwap) return lastDraftBySide;
@@ -94,8 +101,9 @@ export function createDataStore(serverUrl: string) {
     lastBanPick: null,
     serverUrl,
     getChampionAvatar: (id) => `${serverUrl}/champions/${id}/avatar`,
-    game: { banTurn: 0, banList: [[], []], pickTurn: 0 },
+    game: defaultGame(),
     players: Object.create(null), playerRoles: Object.create(null), camps: [defaultCamp(), defaultCamp()],
+    playerCamps: Object.create(null),
       campGoldHistory: {}, objectiveMilestones: [], damageBoard: null, panels: [], bottomLayouts: [], bottomLayoutControl: { visible: false, layoutId: null },
   }));
   return {
@@ -114,7 +122,7 @@ export function createDataStore(serverUrl: string) {
       const playerRoles: Record<string, string> = Object.create(null);
       const playerState: Record<string, PlayerState> = Object.create(null);
       for (const player of players) { playerRoles[player.name] = player.role; playerState[player.name] = defaultPlayer(); }
-      store.setState({ playerRoles, players: playerState, camps: [defaultCamp(), defaultCamp()], campGoldHistory: {}, objectiveMilestones: [], game: { banTurn: 0, banList: [[], []], pickTurn: 0 } });
+      store.setState({ playerRoles, playerCamps: Object.create(null), players: playerState, camps: [defaultCamp(), defaultCamp()], campGoldHistory: {}, objectiveMilestones: [], game: defaultGame() });
     },
 
     appendObjectiveMilestones(milestones: readonly TObjectiveMilestone[]) {
@@ -163,14 +171,16 @@ export function createDataStore(serverUrl: string) {
       store.setState({ players })
     },
 
-    applyPickChanges(changes: readonly { name: string; pick: number }[]) {
+    applyPickChanges(changes: readonly TPickChange[]) {
       if (changes.length === 0) return;
-      const players: DataState["players"] = Object.assign(Object.create(null), store.getState().players);
-      for (const { name, pick } of changes) {
-        if (!players[name]) continue;
-        players[name] = { ...players[name], pickId: pick };
+      const state = store.getState();
+      const players: DataState["players"] = Object.assign(Object.create(null), state.players);
+      const playerCamps: DataState["playerCamps"] = Object.assign(Object.create(null), state.playerCamps);
+      for (const { name, pick, campId } of changes) {
+        players[name] = { ...(players[name] ?? defaultPlayer()), pickId: pick };
+        if (campId !== undefined) playerCamps[name] = campId;
       }
-      store.setState({ players });
+      store.setState({ players, playerCamps, game: { ...state.game, pickByName: true, pickTurn: 0 } });
     },
   };
 }
