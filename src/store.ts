@@ -1,8 +1,11 @@
 import { createStore } from "zustand/vanilla";
 import type {
   TGameChangeEvent,
+  TObjectiveMilestone,
   TPlayerChange,
   ReconcileState,
+  Panel,
+  LastBanPick,
 } from "mlbb-schema";
 
 export interface CampState {
@@ -43,6 +46,9 @@ export interface CampGoldPoint {
 }
 
 export interface DataState extends ReconcileState {
+  isSwap: boolean;
+  lastBanPick: LastBanPick | null;
+  panels: Panel[];
   serverUrl: string;
   getChampionAvatar: (id: number) => string;
   game: {
@@ -54,6 +60,7 @@ export interface DataState extends ReconcileState {
   playerRoles: Record<string, string>;
   camps: [CampState, CampState];
   campGoldHistory: Partial<Record<number, CampGoldPoint>>;
+  objectiveMilestones: TObjectiveMilestone[];
   damageBoard: { gameTime: number; startingDamage: Record<string, number> } | null;
 }
 
@@ -69,23 +76,50 @@ function onCampGoldChange(
 }
 
 export function createDataStore(serverUrl: string) {
+  let lastDraftBySide: LastBanPick | null = null;
+  function draftForTeams(isSwap: boolean): LastBanPick | null {
+    if (!lastDraftBySide || !isSwap) return lastDraftBySide;
+    const { lastBans, lastPicks } = lastDraftBySide;
+    return {
+      ...lastDraftBySide,
+      lastBans: [lastBans[1], lastBans[0]],
+      lastPicks: [lastPicks[1], lastPicks[0]],
+    };
+  }
+
   const defaultCamp = (): CampState => ({ score: 0, lords: 0, towers: 0, tortoises: 0, gold: 0 });
   const defaultPlayer = (): PlayerState => ({ pickId: 0, level: 0, dmgTaken: 0, dmgDealt: 0, heal: 0, towerDmg: 0, reviveCooldown: 0, ultCooldown: 0, spellCooldown: 0, isDead: false, kills: 0, deaths: 0, assists: 0, items: [], goldMap: {}, cc: 0, maxHp: 0, hp: 0, maxMp: 0, mp: 0 });
   const store = createStore<DataState>(() => ({
+    isSwap: false,
+    lastBanPick: null,
     serverUrl,
     getChampionAvatar: (id) => `${serverUrl}/champions/${id}/avatar`,
     game: { banTurn: 0, banList: [[], []], pickTurn: 0 },
     players: Object.create(null), playerRoles: Object.create(null), camps: [defaultCamp(), defaultCamp()],
-     campGoldHistory: {}, damageBoard: null, bottomLayouts: [], bottomLayoutControl: { visible: false, layoutId: null },
+      campGoldHistory: {}, objectiveMilestones: [], damageBoard: null, panels: [], bottomLayouts: [], bottomLayoutControl: { visible: false, layoutId: null },
   }));
   return {
     store,
+
+    applyLastBanPick(draft: LastBanPick) {
+      lastDraftBySide = draft;
+      store.setState(({ isSwap }) => ({ lastBanPick: draftForTeams(isSwap) }));
+    },
+
+    applySideSwap(isSwap: boolean) {
+      store.setState({ isSwap, lastBanPick: draftForTeams(isSwap) });
+    },
 
     initializeMatch(players: readonly { name: string; role: string }[]) {
       const playerRoles: Record<string, string> = Object.create(null);
       const playerState: Record<string, PlayerState> = Object.create(null);
       for (const player of players) { playerRoles[player.name] = player.role; playerState[player.name] = defaultPlayer(); }
-      store.setState({ playerRoles, players: playerState, camps: [defaultCamp(), defaultCamp()], campGoldHistory: {} });
+      store.setState({ playerRoles, players: playerState, camps: [defaultCamp(), defaultCamp()], campGoldHistory: {}, objectiveMilestones: [], game: { banTurn: 0, banList: [[], []], pickTurn: 0 } });
+    },
+
+    appendObjectiveMilestones(milestones: readonly TObjectiveMilestone[]) {
+      if (milestones.length === 0) return;
+      store.setState(({ objectiveMilestones }) => ({ objectiveMilestones: [...objectiveMilestones, ...milestones] }));
     },
 
     applyGameChange({ key, value }: TGameChangeEvent["data"]) {

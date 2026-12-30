@@ -3,6 +3,15 @@ import { reconcileSchema, serverSendSchema, type TServerSendSchema } from "mlbb-
 import { createDataStore, type DataState, type StoreCampChange } from "./src/store.js";
 
 export type { CampGoldPoint, DataState } from "./src/store.js";
+export type { TObjectiveMilestone } from "mlbb-schema";
+
+export interface BanPickStat {
+  id: number;
+  name: string;
+  bans: number;
+  picks: number;
+  wins: number;
+}
 
 async function fetchReconcileData(
   url: string
@@ -74,8 +83,17 @@ export class DataCore {
 
   private dispatch(event: TServerSendSchema) {
     switch (event.eventType) {
+      case "last_ban_pick":
+        this.dataStore.applyLastBanPick(event.data);
+        break;
+      case "side_swap":
+        this.dataStore.applySideSwap(event.data.isSwap);
+        break;
       case "bottom_layout":
         this.layoutVersion++;
+        this.store.setState(event.data);
+        break;
+      case "panels":
         this.store.setState(event.data);
         break;
       case "game_change":
@@ -86,6 +104,9 @@ export class DataCore {
         break;
       case "camp_change":
         this.dataStore.applyCampChanges(event.data as StoreCampChange[]);
+        break;
+      case "objective_milestones":
+        this.dataStore.appendObjectiveMilestones(event.data);
         break;
       case "player_change":
         this.dataStore.applyPlayerChanges(event.data);
@@ -105,6 +126,12 @@ export class DataCore {
 
   getChampionAvatar(id: number): string {
     return this.store.getState().getChampionAvatar(id);
+  }
+
+  async getBanPickStat(id: number): Promise<BanPickStat> {
+    const response = await fetch(`${this.getState().serverUrl}/champions/${id}`);
+    if (!response.ok) throw new Error(`Ban/pick stat request failed: ${response.status}`);
+    return response.json();
   }
 
   subscribe(
