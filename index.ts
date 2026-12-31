@@ -103,6 +103,16 @@ export class DataCore {
       case "match_created":
         this.dataStore.initializeMatch(event.data.players);
         break;
+      case "game_sync":
+      case "game_clock":
+        this.store.setState(event.data);
+        break;
+      case "player_roster":
+        this.dataStore.initializeMatch(event.data.players, false);
+        break;
+      case "player_one_time":
+        this.dataStore.applyPlayerOneTimeData(event.data);
+        break;
       case "camp_change":
         this.dataStore.applyCampChanges(event.data as StoreCampChange[]);
         break;
@@ -125,8 +135,8 @@ export class DataCore {
     return this.store.getState();
   }
 
-  getChampionAvatar(id: number): string {
-    return this.store.getState().getChampionAvatar(id);
+  getChampionAvatar(id: number, aspect: "square" | "round" | "portrait" | "landscape"): Promise<string> {
+    return this.store.getState().getChampionAvatar(id, aspect);
   }
 
   async getBanPickStat(id: number): Promise<BanPickStat> {

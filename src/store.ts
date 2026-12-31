@@ -1,6 +1,8 @@
 import { createStore } from "zustand/vanilla";
 import type {
   TGameChangeEvent,
+  TGameSync,
+  TPlayerOneTimeData,
   TObjectiveMilestone,
   TPlayerChange,
   ReconcileState,
@@ -46,12 +48,13 @@ export interface CampGoldPoint {
   gold: [number | null, number | null];
 }
 
-export interface DataState extends ReconcileState {
+export interface DataState extends ReconcileState, TGameSync {
   isSwap: boolean;
   lastBanPick: LastBanPick | null;
   panels: Panel[];
   serverUrl: string;
-  getChampionAvatar: (id: number) => string;
+  getChampionAvatar: (id: number, aspect: "square" | "round" | "portrait" | "landscape") => Promise<string>;
+  getItemImg: (id: number) => Promise<string>;
   game: {
     banTurn: number;
     banList: [number[], number[]];
@@ -61,6 +64,7 @@ export interface DataState extends ReconcileState {
   };
   players: Record<string, PlayerState>;
   playerRoles: Record<string, string>;
+  playerOneTimeData: Record<string, TPlayerOneTimeData>;
   playerCamps: Partial<Record<string, 0 | 1>>;
   camps: [CampState, CampState];
   campGoldHistory: Partial<Record<number, CampGoldPoint>>;
@@ -80,6 +84,7 @@ function onCampGoldChange(
 }
 
 export function createDataStore(serverUrl: string) {
+  const defaultGameSync: TGameSync = { gameTime: 0, mapType: 0, state: "ban" };
   const defaultGame = (): DataState["game"] => ({
     banTurn: 0, banList: [[], []], pickTurn: 0, pickByOrder: [[], []], pickByName: false,
   });
@@ -97,13 +102,16 @@ export function createDataStore(serverUrl: string) {
   const defaultCamp = (): CampState => ({ score: 0, lords: 0, towers: 0, tortoises: 0, gold: 0 });
   const defaultPlayer = (): PlayerState => ({ pickId: 0, level: 0, dmgTaken: 0, dmgDealt: 0, heal: 0, towerDmg: 0, reviveCooldown: 0, ultCooldown: 0, spellCooldown: 0, isDead: false, kills: 0, deaths: 0, assists: 0, items: [], goldMap: {}, cc: 0, maxHp: 0, hp: 0, maxMp: 0, mp: 0 });
   const store = createStore<DataState>(() => ({
+    ...defaultGameSync,
     isSwap: false,
     lastBanPick: null,
     serverUrl,
-    getChampionAvatar: (id) => `${serverUrl}/champions/${id}/avatar`,
+    getChampionAvatar: (id, aspect) => fetch(`${serverUrl}/media/champions/avatar`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id, aspect }) }).then(response => response.blob()).then(URL.createObjectURL),
+    getItemImg: (id) => fetch(`${serverUrl}/media/items/image`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(id) }).then(response => response.blob()).then(URL.createObjectURL),
     game: defaultGame(),
     players: Object.create(null), playerRoles: Object.create(null), camps: [defaultCamp(), defaultCamp()],
     playerCamps: Object.create(null),
+    playerOneTimeData: Object.create(null),
       campGoldHistory: {}, objectiveMilestones: [], damageBoard: null, panels: [], bottomLayouts: [], bottomLayoutControl: { visible: false, layoutId: null },
   }));
   return {
@@ -118,11 +126,29 @@ export function createDataStore(serverUrl: string) {
       store.setState({ isSwap, lastBanPick: draftForTeams(isSwap) });
     },
 
-    initializeMatch(players: readonly { name: string; role: string }[]) {
+    initializeMatch(players: readonly { name: string; role: string }[], resetGameSync = true) {
       const playerRoles: Record<string, string> = Object.create(null);
       const playerState: Record<string, PlayerState> = Object.create(null);
       for (const player of players) { playerRoles[player.name] = player.role; playerState[player.name] = defaultPlayer(); }
-      store.setState({ playerRoles, playerCamps: Object.create(null), players: playerState, camps: [defaultCamp(), defaultCamp()], campGoldHistory: {}, objectiveMilestones: [], game: defaultGame() });
+      store.setState({
+        ...(resetGameSync ? defaultGameSync : {}),
+        playerRoles, playerCamps: Object.create(null), players: playerState,
+        playerOneTimeData: Object.create(null), camps: [defaultCamp(), defaultCamp()],
+        campGoldHistory: {}, objectiveMilestones: [], game: defaultGame(),
+      });
+    },
+
+    applyPlayerOneTimeData(data: Record<string, TPlayerOneTimeData>) {
+      store.setState(({ playerOneTimeData, players }) => {
+        const nextOneTimeData: DataState["playerOneTimeData"] = Object.assign(Object.create(null), playerOneTimeData);
+        const nextPlayers: DataState["players"] = Object.assign(Object.create(null), players);
+        for (const [name, value] of Object.entries(data)) {
+          if (Object.hasOwn(nextOneTimeData, name)) continue;
+          nextOneTimeData[name] = value;
+          nextPlayers[name] = { ...(nextPlayers[name] ?? defaultPlayer()), spell: value.spell };
+        }
+        return { playerOneTimeData: nextOneTimeData, players: nextPlayers };
+      });
     },
 
     appendObjectiveMilestones(milestones: readonly TObjectiveMilestone[]) {
